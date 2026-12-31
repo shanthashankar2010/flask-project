@@ -3,6 +3,7 @@ pipeline {
 
     options {
         timestamps()
+        skipDefaultCheckout(true)
     }
 
     stages {
@@ -18,24 +19,40 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-
-                    echo "Checking Flask project files..."
-
                     test -f app.py
                     test -f requirements.txt
                     test -f Dockerfile
                     test -f docker-compose.yml
-                    test -f .gitignore
-
-                    echo "All required project files are available."
+                    test -f Jenkinsfile
+                    echo "Project files verified successfully."
                 '''
             }
         }
 
-        stage('Build Information') {
+        stage('Verify Docker Environment') {
             steps {
-                echo 'Flask Student Management project verified.'
-                echo 'Ready for Docker build integration.'
+                sh '''
+                    set -eu
+                    docker --version
+                    docker compose version
+                    docker version
+                '''
+            }
+        }
+
+        stage('Build Flask Docker Image') {
+            steps {
+                sh '''
+                    set -eu
+
+                    IMAGE_TAG="flask-app:jenkins-${BUILD_NUMBER}"
+
+                    docker build -t "$IMAGE_TAG" .
+
+                    docker image inspect "$IMAGE_TAG" > /dev/null
+
+                    echo "Docker image built successfully: $IMAGE_TAG"
+                '''
             }
         }
     }
